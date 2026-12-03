@@ -1,0 +1,27 @@
+[project]
+name = "ssh-mcp-fifine"
+version = "0.1.0"
+description = "跨平台 SSH MCP 服务：AsyncSSH + FastMCP + servers.json，20 个工具，支持 stdio 与 HTTP 共享模式"
+readme = "README.md"
+authors = [
+    { name = "fifine", email = "1571379055@qq.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "asyncssh>=2.24",
+    "fastmcp>=4.2,<5",
+    "pydantic>=2",
+]
+
+[project.scripts]
+ssh-mcp-fifine = "ssh_mcp_fifine.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]
