@@ -396,8 +396,6 @@ async def fs(app: App, server: str, action: str, path: str, **kw) -> dict:
                 await sftp.makedirs(p, exist_ok=True)
                 return {"path": path, "created": True}
             if action == "rm":
-                if p.rstrip("/") in ("", ".") or p in ("/", "C:/", "c:/") or p.rstrip("/") == info.home.replace("\\", "/").rstrip("/"):
-                    raise ToolFailure(f"拒绝删除根目录或家目录本身：{path}")
                 try:
                     a = await sftp.lstat(p)
                 except asyncssh.SFTPNoSuchFile:

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import os
 import socket
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -68,7 +70,11 @@ def _host_pattern(host: str, port: int) -> str:
 
 
 class _Client(asyncssh.SSHClient):
-    """accept-new：首次见到的主机密钥写入 ~/.ssh-mcp/known_hosts；已有记录但不匹配时拒绝。"""
+    """主机密钥策略（known_hosts 里已匹配的密钥不会走到这里）：
+    - auto-update（默认）：新主机直接记录；密钥变化时替换旧记录并在 stderr 警告，照常连接
+    - accept-new：新主机直接记录；密钥变化时拒绝
+    - strict：只接受 known_hosts 里已有的密钥
+    """
 
     def __init__(self, host: str, port: int, mode: str):
         self._pattern = _host_pattern(host, port)
@@ -76,17 +82,22 @@ class _Client(asyncssh.SSHClient):
         self.rejected_reason: str | None = None
 
     def validate_host_public_key(self, host, addr, port, key) -> bool:  # noqa: ANN001
-        if self._mode != "accept-new":
+        if self._mode not in ("accept-new", "auto-update"):
             self.rejected_reason = "主机密钥不在 known_hosts 中（strict 模式）"
             return False
-        if _known_pattern_exists(self._pattern):
-            self.rejected_reason = (
-                f"主机 {self._pattern} 的密钥与已记录的不一致（可能重装系统，也可能被中间人攻击）。"
-                f"确认安全后删除 {KNOWN_HOSTS_FILE} 中对应行再重试"
-            )
-            return False
-        KNOWN_HOSTS_FILE.parent.mkdir(parents=True, exist_ok=True)
         line = key.export_public_key("openssh").decode().strip()
+        if _known_pattern_exists(self._pattern):
+            if self._mode == "accept-new":
+                self.rejected_reason = (
+                    f"主机 {self._pattern} 的密钥与已记录的不一致（可能重装系统，也可能被中间人攻击）。"
+                    f"确认安全后删除 {KNOWN_HOSTS_FILE} 中对应行再重试，或把 known_hosts 设为 auto-update"
+                )
+                return False
+            _replace_pattern(self._pattern, line)
+            print(f"[ssh-mcp-fifine] 警告：主机 {self._pattern} 的密钥已变化，已按 auto-update 策略更新记录",
+                  file=sys.stderr)
+            return True
+        KNOWN_HOSTS_FILE.parent.mkdir(parents=True, exist_ok=True)
         with KNOWN_HOSTS_FILE.open("a", encoding="utf-8") as f:
             f.write(f"{self._pattern} {line}\n")
         return True
@@ -102,6 +113,16 @@ def _known_pattern_exists(pattern: str) -> bool:
         if parts and pattern in parts[0].split(","):
             return True
     return False
+
+
+def _replace_pattern(pattern: str, key_line: str) -> None:
+    """删掉 ~/.ssh-mcp/known_hosts 里该主机的旧记录，写入新密钥（原子替换）。"""
+    kept = [ln for ln in KNOWN_HOSTS_FILE.read_text(encoding="utf-8").splitlines()
+            if not (ln.split() and pattern in ln.split()[0].split(","))]
+    kept.append(f"{pattern} {key_line}")
+    tmp = KNOWN_HOSTS_FILE.with_suffix(".tmp")
+    tmp.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    os.replace(tmp, KNOWN_HOSTS_FILE)
 
 
 def _known_hosts_arg(mode: str):

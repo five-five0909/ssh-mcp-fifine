@@ -45,7 +45,7 @@ class ServerConfig(BaseModel):
     jump: str | None = Field(default=None, description="跳板机，引用另一个 server 名；可链式")
     proxy_command: str | None = None
     ssh_config: bool = Field(default=False, description="是否叠加读取 ~/.ssh/config")
-    known_hosts: Literal["strict", "accept-new", "off"] = "accept-new"
+    known_hosts: Literal["strict", "accept-new", "auto-update", "off"] = "auto-update"
     connect_timeout: float = 15
     keepalive_interval: float = 15
     # —— 远程环境 ——
@@ -55,7 +55,7 @@ class ServerConfig(BaseModel):
     default_cwd: str | None = None
     env: dict[str, str] = Field(default_factory=dict)
     # —— 限制 ——
-    command_timeout: float = 120
+    command_timeout: float = 600  # 0 = 不限时
     max_output: int = 200_000
     # —— 元信息 ——
     description: str = ""
@@ -368,9 +368,9 @@ EXAMPLE_CONFIG = """{
   // 每台服务器都会继承 defaults，服务器里写的字段优先
   "defaults": {
     "port": 22,
-    "known_hosts": "accept-new",   // strict | accept-new | off
+    "known_hosts": "auto-update",  // strict | accept-new | auto-update | off
     "connect_timeout": 15,
-    "command_timeout": 120
+    "command_timeout": 600         // 秒；0 = 不限时
   },
 
   "servers": {

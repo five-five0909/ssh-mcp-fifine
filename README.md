@@ -88,7 +88,7 @@ JSON，允许 `//` 注释和尾随逗号。文件修改后自动热加载；改�
 ```jsonc
 {
   "version": 1,
-  "defaults": { "port": 22, "known_hosts": "accept-new", "command_timeout": 120 },
+  "defaults": { "port": 22, "known_hosts": "auto-update", "command_timeout": 600 },
   "servers": {
     "gpu1": {
       "host": "10.0.0.8", "username": "ubuntu",
@@ -120,7 +120,7 @@ JSON，允许 `//` 注释和尾随逗号。文件修改后自动热加载；改�
 | `sudo_password` | sudo 密码，通过 stdin 传入，不会出现在命令行 |
 | `jump` | 跳板机，填另一台服务器的名字，可多级 |
 | `proxy_command` | 例如 `cloudflared access ssh --hostname %h` |
-| `known_hosts` | `strict` / `accept-new`（默认，首次记录、之后变化即拒绝）/ `off` |
+| `known_hosts` | `strict`（只认已记录的）/ `accept-new`（首次记录、之后变化即拒绝）/ `auto-update`（默认，首次记录；变化时自动更新记录并在 stderr 警告）/ `off`（不校验） |
 | `os` / `shell` | 默认自动探测；Windows 目标可写 `"os": "windows"`，`shell` 可选 `powershell` / `cmd` |
 | `encoding` | 远程输出编码，Windows 中文环境自动回退 gbk |
 | `default_cwd` / `env` | 默认工作目录 / 环境变量 |
@@ -193,7 +193,7 @@ ssh-mcp-fifine serve -t http --port 9000 --token xxx
 
 - `servers.json` 含明文密码。POSIX 下请保持 `chmod 600`（`init` 默认如此，`doctor` 会检查）；Windows 下放在自己的用户目录。
 - 不要把 `servers.json`、`audit.jsonl` 提交到仓库（`.gitignore` 已排除）。
-- 命令不做拦截，Agent 能做的事等同于配置里那个账号能做的事。生产机建议使用权限受限的账号。
+- 命令不做任何拦截（包括 `rm` 根目录/家目录），默认超时 600 秒、`command_timeout: 0` 为不限时。Agent 能做的事等同于配置里那个账号能做的事。生产机建议使用权限受限的账号。
 
 ## 测试情况
 

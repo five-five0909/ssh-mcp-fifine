@@ -196,7 +196,8 @@ async def run_raw(
     s = app.cm.server(server)
     info = await app.pool.info(server)
     conn = await app.pool.get(server)
-    timeout = timeout or s.command_timeout
+    timeout = s.command_timeout if timeout is None else timeout
+    timeout = timeout if timeout and timeout > 0 else None  # 0 = 不限时
     limit = max_output or s.max_output
     out, err = Capture(limit), Capture(limit)
     start = time.monotonic()
